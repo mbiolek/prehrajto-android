@@ -62,6 +62,7 @@ public class MainActivity extends Activity {
     private final BroadcastReceiver volume = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
+            sendVolume();
             // Při držení tlačítka stačí jeden řádek na konci.
             handler.removeCallbacks(volumeNote);
             handler.postDelayed(volumeNote, 800);
@@ -269,6 +270,13 @@ public class MainActivity extends Activity {
                 + (audio.isVolumeFixed() ? ", pevná" : "") + ", výstupy" + outputs);
     }
 
+    /** Pošle ovládání filmu hlasitost zařízení od 0 do 1. */
+    private void sendVolume() {
+        AudioManager audio = (AudioManager) getSystemService(AUDIO_SERVICE);
+        float level = audio.getStreamVolume(AudioManager.STREAM_MUSIC) / (float) audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        web.evaluateJavascript("window.__ptvVolume&&window.__ptvVolume(" + level + ")", null);
+    }
+
     /* ---------- hlas ---------- */
 
     private void startVoice() {
@@ -312,6 +320,7 @@ public class MainActivity extends Activity {
         IntentFilter changed = new IntentFilter("android.media.VOLUME_CHANGED_ACTION");
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(volume, changed, RECEIVER_NOT_EXPORTED); else registerReceiver(volume, changed);
         web.onResume();
+        sendVolume();
         updater.resume();
         hideBars();
     }
@@ -404,6 +413,9 @@ public class MainActivity extends Activity {
                 ((View) web.getParent()).requestApplyInsets();
             });
         }
+
+        @JavascriptInterface
+        public void volume(String key) { run(key, MainActivity.this::sendVolume); }
 
         @JavascriptInterface
         public void log(String key, String line) { if (token.equals(key)) log.addLine(line); }

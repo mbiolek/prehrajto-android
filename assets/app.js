@@ -60,10 +60,11 @@
   var GROUP_KEY = 'ptv-group'; // naposledy zobrazený film ve výsledcích
   var INFO_KEY = 'ptv-info3';
   var FIT_KEY = 'ptv-fit';
+  var SOUND_KEY = 'ptv-zvuk'; // ['app'] = hlasitost mění i samotná aplikace
   var PLAYS_KEY = 'ptv-hraje'; // ověřené kvality souborů: [soubor, řádků obrazu]
   var TMDB_KEY = 'ptv-tmdb';
   var LOG_KEY = 'ptv-log';
-  var VERSION = '1.1.3'; // stejná jako v AndroidManifest.xml
+  var VERSION = '1.1.4'; // stejná jako v AndroidManifest.xml
   // Stránky webu, které umíme ukázat jako TV mřížku.
   var LISTS = {
     '/nejsledovanejsi-online-videa': 'Právě sledované uživateli',
@@ -1714,6 +1715,7 @@
       v.currentTime = player.startAt;
       player.startAt = null;
     }
+    if (ownSound()) { if (level === null) android('volume'); applySound(); }
     if (player.osd.classList.contains('on')) drawOsd();
     if (!v.paused && Date.now() - player.lastSave > 10000) savePosition();
   }
@@ -1740,6 +1742,22 @@
     setFocus($('#ptv-menu button'));
   }
 
+  // Některá sluchátka hlasitost ze zařízení neposlouchají. Pak podle ní zeslabí zvuk filmu sama aplikace.
+  var level = null; // hlasitost zařízení 0 až 1, posílá Android
+  function ownSound() { return load(SOUND_KEY)[0] === 'app'; }
+  function applySound() {
+    var v = video(), wanted = level === null ? 0 : level * level; // než Android odpoví, je ticho, ne plná hlasitost
+    if (v && ownSound() && Math.abs(v.volume - wanted) > 0.002) v.volume = wanted;
+  }
+  window.__ptvVolume = function (value) { level = value; applySound(); };
+  // Film nesmí ve sluchátkách ani na okamžik začít naplno.
+  ['loadstart', 'play', 'playing', 'volumechange'].forEach(function (type) { document.addEventListener(type, applySound, true); });
+  function setSound(own) {
+    store(SOUND_KEY, own ? ['app'] : []);
+    note('hlasitost: ' + (own ? 'zeslabuje aplikace' : 'podle zařízení'));
+    if (own) android('volume'); else if (video()) video().volume = 1;
+  }
+
   function openPlayerMenu() {
     var p = vjs(), v = video(), rows = [];
     if (!v) return;
@@ -1754,6 +1772,10 @@
       })]);
     }
     rows.push(['Obraz', FITS.map(function (f) { return [f[1], function () { setFit(f[0]); }, fitMode() === f[0]]; })]);
+    rows.push(['Zvuk', [
+      ['Běžný', function () { setSound(false); }, !ownSound()],
+      ['Zeslabovat v aplikaci (sluchátka)', function () { setSound(true); }, ownSound()]
+    ]]);
     var tracks = Array.prototype.slice.call(v.textTracks || []).filter(function (t) {
       return t.kind === 'subtitles' || t.kind === 'captions';
     });
@@ -1869,6 +1891,7 @@
     document.head.appendChild(el('style', { text: CSS }));
     if ('__PHONE__' === 'ano') document.documentElement.classList.add('ptv-phone');
     android('film', $('#video-wrap') ? 'ano' : '');
+    if (ownSound()) android('volume');
     watchErrors();
     note('verze ' + VERSION + ', stránka: ' + pageName() + ', ' + (signedIn() ? 'přihlášen' : 'nepřihlášen'));
     try {

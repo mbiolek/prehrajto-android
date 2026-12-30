@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">přehraj-to</string>
+    <color name="pozadi">#0b0d12</color>
+    <style name="Aplikace" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/pozadi</item>
+        <item name="android:colorAccent">#ffb52e</item>
+    </style>
+</resources>

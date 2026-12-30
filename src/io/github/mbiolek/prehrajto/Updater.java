@@ -175,6 +175,8 @@ class Updater {
         } else if (status != PackageInstaller.STATUS_SUCCESS) {
             log.add("instalace neproběhla: " + status + " " + intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
             if (status == PackageInstaller.STATUS_FAILURE_ABORTED) offer();
+            else if (status == PackageInstaller.STATUS_FAILURE_BLOCKED || String.valueOf(intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)).contains("VERIFICATION"))
+                listener.on("nova", "Instalaci zastavila bezpečnostní kontrola zařízení. Zkuste to prosím znovu.");
             else listener.on("chyba", "Instalace se nepodařila, podrobnosti jsou v záznamu.");
         }
     }

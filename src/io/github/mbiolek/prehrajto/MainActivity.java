@@ -4,12 +4,17 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.UiModeManager;
 import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -53,6 +58,15 @@ public class MainActivity extends Activity {
     private final Runnable uncover = this::hideCover;
     // Reklamy v rámcích stránky vidí most taky, bez tohoto hesla je ale neposlechne.
     private final String token = UUID.randomUUID().toString();
+    private final Runnable volumeNote = this::logVolume;
+    private final BroadcastReceiver volume = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            // Při držení tlačítka stačí jeden řádek na konci.
+            handler.removeCallbacks(volumeNote);
+            handler.postDelayed(volumeNote, 800);
+        }
+    };
     private WebView web;
     private View cover;
     private TextView error;
@@ -66,6 +80,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        setVolumeControlStream(AudioManager.STREAM_MUSIC);
         if (Build.VERSION.SDK_INT >= 28) {
             getWindow().getAttributes().layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         }
@@ -245,6 +260,15 @@ public class MainActivity extends Activity {
         return super.dispatchKeyEvent(event);
     }
 
+    /** Hlasitost řídí Android. Záznam ukáže, jestli ji opravdu mění a kam zvuk odchází. */
+    private void logVolume() {
+        AudioManager audio = (AudioManager) getSystemService(AUDIO_SERVICE);
+        StringBuilder outputs = new StringBuilder();
+        for (AudioDeviceInfo device : audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) outputs.append(' ').append(device.getType());
+        log.add("hlasitost " + audio.getStreamVolume(AudioManager.STREAM_MUSIC) + "/" + audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                + (audio.isVolumeFixed() ? ", pevná" : "") + ", výstupy" + outputs);
+    }
+
     /* ---------- hlas ---------- */
 
     private void startVoice() {
@@ -275,6 +299,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        unregisterReceiver(volume);
         web.evaluateJavascript("window.__ptvPause&&window.__ptvPause()", null);
         web.onPause();
         CookieManager.getInstance().flush();
@@ -284,6 +309,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        IntentFilter changed = new IntentFilter("android.media.VOLUME_CHANGED_ACTION");
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(volume, changed, RECEIVER_NOT_EXPORTED); else registerReceiver(volume, changed);
         web.onResume();
         updater.resume();
         hideBars();

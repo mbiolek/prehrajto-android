@@ -63,7 +63,7 @@
   var PLAYS_KEY = 'ptv-hraje'; // ověřené kvality souborů: [soubor, řádků obrazu]
   var TMDB_KEY = 'ptv-tmdb';
   var LOG_KEY = 'ptv-log';
-  var VERSION = '1.1.2'; // stejná jako v AndroidManifest.xml
+  var VERSION = '1.1.3'; // stejná jako v AndroidManifest.xml
   // Stránky webu, které umíme ukázat jako TV mřížku.
   var LISTS = {
     '/nejsledovanejsi-online-videa': 'Právě sledované uživateli',
@@ -1194,6 +1194,7 @@
   /* ---------- aktualizace a záznam ---------- */
 
   var update = null; // poslední zpráva Androidu o aktualizaci
+  var asked = false; // uživatel sám stiskl Zkontrolovat aktualizaci a čeká na odpověď
 
   // Volá Android: [stav, text]. Stavy: nova, aktualni, stahuji, chyba.
   window.__ptvUpdate = function (state, text) {
@@ -1213,9 +1214,16 @@
       // Vlevo, aby na něj vedla šipka dolů z hledání.
       box.insertBefore(el('button', { 'class': 'ptv-btn', style: 'margin-bottom:0', text: 'Aktualizovat', onclick: function () { body.scrollTop = 0; android('install'); } }), box.firstChild);
     }
+    // Nabídka je nahoře a tlačítko kontroly dole: výběr přejde na nabídku, aby stačilo znovu stisknout OK.
+    if (asked && update.state !== 'stahuji') {
+      asked = false;
+      if (update.state === 'nova') setFocus($('button', box));
+      body.scrollTop = 0;
+    }
   }
 
   function checkUpdate() {
+    asked = true;
     window.__ptvUpdate('stahuji', 'Hledám novou verzi…');
     $('#ptv-body').scrollTop = 0;
     android('checkUpdate', 'hned');

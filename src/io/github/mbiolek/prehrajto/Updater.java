@@ -117,6 +117,8 @@ class Updater {
         if (busy || url == null) return;
         if (Build.VERSION.SDK_INT >= 26 && !activity.getPackageManager().canRequestPackageInstalls()) {
             waitingForPermission = true;
+            log.add("aktualizace čeká na povolení instalace v nastavení");
+            listener.on("nova", "V nastavení povolte aplikaci přehraj-to instalaci a vraťte se zpět.");
             Uri app = Uri.parse("package:" + activity.getPackageName());
             try {
                 activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, app));
@@ -162,7 +164,9 @@ class Updater {
     void resume() {
         if (!waitingForPermission) return;
         waitingForPermission = false;
-        if (activity.getPackageManager().canRequestPackageInstalls()) install();
+        if (activity.getPackageManager().canRequestPackageInstalls()) { install(); return; }
+        log.add("instalace v nastavení není povolená");
+        listener.on("nova", "Instalace není povolená. Zvolte Aktualizovat a v nastavení zapněte přehraj-to.");
     }
 
     void close() { if (active == this) active = null; }
@@ -171,7 +175,13 @@ class Updater {
         int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
-            if (confirm != null) activity.startActivity(confirm);
+            if (confirm == null) return;
+            try {
+                activity.startActivity(confirm);
+            } catch (RuntimeException e) {
+                log.add("CHYBA potvrzení instalace: " + e);
+                listener.on("chyba", "Televize neotevřela potvrzení instalace. Zkuste aplikaci zavřít a otevřít znovu.");
+            }
         } else if (status != PackageInstaller.STATUS_SUCCESS) {
             log.add("instalace neproběhla: " + status + " " + intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
             if (status == PackageInstaller.STATUS_FAILURE_ABORTED) offer();

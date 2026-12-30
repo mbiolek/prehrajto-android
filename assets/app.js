@@ -62,7 +62,7 @@
   var FIT_KEY = 'ptv-fit';
   var TMDB_KEY = 'ptv-tmdb';
   var LOG_KEY = 'ptv-log';
-  var VERSION = '1.1.0'; // stejná jako v AndroidManifest.xml
+  var VERSION = '1.1.1'; // stejná jako v AndroidManifest.xml
   // Stránky webu, které umíme ukázat jako TV mřížku.
   var LISTS = {
     '/nejsledovanejsi-online-videa': 'Právě sledované uživateli',
@@ -330,6 +330,7 @@
 
   function move(key) {
     if (!ensureFocus()) return;
+    if (key === KEY.DOWN && current.__down) { setFocus(current.__down); return; }
     // Šipka dolů z horní lišty vrací k filmu, od kterého jsme odskočili tlačítkem Zpět.
     if (key === KEY.DOWN && leftAt && current.closest('#ptv-head')) {
       var target = leftAt;
@@ -1255,10 +1256,13 @@
     var checking = false;
     openMenu([['', [['Zavřít', function () {}]]]]);
     var menu = $('#ptv-menu');
-    var info = el('div', { 'class': 'ptv-say', text: 'Na themoviedb.org si založte bezplatný účet, v nastavení v části API zkopírujte klíč a vložte ho sem. Nejsnáz to jde z telefonu přes dálkové ovládání v aplikaci Google TV.' });
+    var info = el('div', { 'class': 'ptv-say', text: 'Na themoviedb.org si založte bezplatný účet, v nastavení v části API zkopírujte klíč a vložte ho sem. ' +
+      (document.documentElement.classList.contains('ptv-phone') ? 'Podržte prst na bílém poli a zvolte Vložit.' : 'Nejsnáz to jde z telefonu přes dálkové ovládání v aplikaci Google TV.') });
     var input = el('input', { id: 'ptv-key', type: 'text', placeholder: 'Klíč z databáze TMDB', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
     menu.insertBefore(input, menu.firstChild);
     menu.insertBefore(info, input);
+    var close = $('button', menu);
+    input.__down = close.parentNode.insertBefore(el('button', { 'class': 'ptv-btn', text: 'Uložit', onclick: function () { input.__submit(); } }), close);
     setFocus(input);
     input.__submit = function () {
       var key = input.value.trim();
